@@ -10,7 +10,9 @@ Output: <out>/train.u32 (uint32 token ids), <out>/meta.json.
 
 usage: python pretok.py <tokenizer.json> <eos_token> <ne_bytes> <en_bytes> <out>
 """
+from __future__ import annotations
 import json, random, sys, time
+from typing import Any
 from pathlib import Path
 import numpy as np
 from tokenizers import Tokenizer
@@ -20,8 +22,9 @@ import os
 CORPUS = Path(os.environ.get("CORPUS_DIR", "/home/ntt/corpus"))
 
 
-def docs(path, budget):
-    out, got = [], 0
+def docs(path: str | Path, budget: int) -> tuple[list[str], int]:
+    out: list[str] = []
+    got = 0
     with open(path, encoding="utf-8") as f:
         for line in f:
             d = json.loads(line)
@@ -32,7 +35,7 @@ def docs(path, budget):
     return out, got
 
 
-def main(tok_path, eos, ne_bytes, en_bytes, out, bos=None):
+def main(tok_path: str, eos: str, ne_bytes: Any, en_bytes: Any, out: Any, bos: str | None = None) -> None:
     t0 = time.time()
     out = Path(out)
     out.mkdir(parents=True, exist_ok=True)

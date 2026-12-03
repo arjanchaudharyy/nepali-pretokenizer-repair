@@ -1,0 +1,30 @@
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = [".", "box", "tests"]
+
+[tool.mypy]
+python_version = "3.14"
+mypy_path = "box:tests"
+files = [
+    "floorcheck.py",
+    "measure.py",
+    "tok_registry.py",
+    "released_extensions.py",
+    "box/retrofit_tok.py",
+    "box/retrofit_tok_xl.py",
+    "box/pretok.py",
+    "box/prep.py",
+    "tests",
+]
+explicit_package_bases = true
+warn_unused_ignores = true
+
+# Imported lazily inside functions that CI never calls; not installed in CI.
+[[tool.mypy.overrides]]
+module = ["transformers", "transformers.*", "tiktoken"]
+ignore_missing_imports = true
+
+# pyarrow ships no type stubs.
+[[tool.mypy.overrides]]
+module = ["pyarrow", "pyarrow.*"]
+ignore_missing_imports = true

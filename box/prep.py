@@ -11,7 +11,9 @@ file provably never contains it.
 
 usage: python prep.py <lang_code> <budget_bytes> [heldout_bytes]
 """
+from __future__ import annotations
 import glob, hashlib, json, sys, unicodedata
+from typing import Any
 from pathlib import Path
 import pyarrow.parquet as pq
 
@@ -22,8 +24,9 @@ FL = H / "flores200_dataset"
 NGRAM = 10
 
 
-def flores_grams(codes):
-    grams, n = set(), 0
+def flores_grams(codes: list[str]) -> tuple[set[int], int]:
+    grams: set[int] = set()
+    n = 0
     for split in ("dev", "devtest"):
         for code in codes:
             p = FL / split / f"{code}.{split}"
@@ -35,22 +38,22 @@ def flores_grams(codes):
     return grams, n
 
 
-def contaminated(text, grams):
+def contaminated(text: str, grams: set[int]) -> bool:
     w = text.split()
     return any(hash(" ".join(w[i:i + NGRAM])) in grams for i in range(len(w) - NGRAM + 1))
 
 
-def files_for(code):
+def files_for(code: str) -> list[str]:
     if code == "eng_Latn":
         return sorted(glob.glob(str(H / "raw/fwedu/sample/10BT/*.parquet")))
     return sorted(glob.glob(str(H / f"raw/fw2/data/{code}/train/*.parquet")))
 
 
-def main(code, budget, held_bytes=0):
+def main(code: str, budget: int, held_bytes: int = 0) -> None:
     grams, nsent = flores_grams(sorted({code, "eng_Latn"}))
     out_p = CORPUS / f"{code}.jsonl"
     held_p = CORPUS / f"{code}.heldout.jsonl"
-    st = dict(docs=0, short=0, dup=0, contam=0, kept=0, bytes=0, held=0)
+    st: dict[str, Any] = dict(docs=0, short=0, dup=0, contam=0, kept=0, bytes=0, held=0)
     seen = set()
     out = open(out_p, "w", encoding="utf-8")
     held = open(held_p, "w", encoding="utf-8") if held_bytes else None
@@ -89,7 +92,7 @@ def main(code, budget, held_bytes=0):
         if done:
             break
     out.close()
-    held and held.close()
+    held and held.close()  # type: ignore[func-returns-value]
     st.update(code=code, flores_sentences_indexed=nsent, budget=budget)
     json.dump(st, open(CORPUS / f"prep.{code}.json", "w"), indent=1)
     print(json.dumps(st), flush=True)

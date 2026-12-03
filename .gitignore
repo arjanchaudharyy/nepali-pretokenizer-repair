@@ -23,3 +23,5 @@ lit/
 sync_cpt.sh
 results/final_analysis*.txt
 .ops/
+.pytest_cache/
+.mypy_cache/

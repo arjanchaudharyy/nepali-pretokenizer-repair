@@ -29,7 +29,9 @@ same R1/R2 arms, same English-safety construction; differences:
 usage: python retrofit_tok_xl.py <base_repo> <arm R1|R2> <K1,K2,...> <script> <text> <bytes> <outroot>
 writes <outroot>/<arm>_K<k>/{tokenizer.json,meta.json}
 """
+from __future__ import annotations
 import collections, json, os, sys, time, unicodedata
+from typing import Any, Callable, Iterator
 from pathlib import Path
 import regex
 from tokenizers import Tokenizer, trainers, models
@@ -52,7 +54,7 @@ SCRIPTS = {
 }
 
 
-def byte_decoder():
+def byte_decoder() -> dict[str, int]:
     bs = list(range(ord("!"), ord("~") + 1)) + list(range(ord("¡"), ord("¬") + 1)) + list(range(ord("®"), ord("ÿ") + 1))
     cs = bs[:]
     n = 0
@@ -64,7 +66,7 @@ def byte_decoder():
     return {chr(c): b for b, c in zip(bs, cs)}
 
 
-def make_filter(script, frag):
+def make_filter(script: str, frag: bool) -> tuple[Any, Callable[[str], bool]]:
     rx = regex.compile(SCRIPTS[script])
     lo_hi = []  # enumerate every code point in the class to build fragment sets
     for cp in range(0x80, 0x110000):
@@ -76,7 +78,7 @@ def make_filter(script, frag):
     suf = {e[i:] for e in lo_hi for i in range(1, len(e))}
     bdec = byte_decoder()
 
-    def ok(tokstr):
+    def ok(tokstr: str) -> bool:
         b = bytes(bdec[c] for c in tokstr)
         s = b.decode("utf-8", errors="replace")
         if rx.search(s):
@@ -117,7 +119,7 @@ def make_filter(script, frag):
     return rx, ok
 
 
-def main(base_repo, arm, Ks, script, text_path, nbytes, outroot):
+def main(base_repo: str, arm: str, Ks: Any, script: str, text_path: str, nbytes: Any, outroot: str) -> None:
     t0 = time.time()
     Ks = sorted(int(k) for k in Ks.split(","))
     Kmax, nbytes = Ks[-1], int(float(nbytes))
@@ -131,7 +133,7 @@ def main(base_repo, arm, Ks, script, text_path, nbytes, outroot):
     pat = pat_a if arm == "R1" else repaired(pat_a)
     rx = regex.compile(pat)
 
-    counts = collections.Counter()
+    counts: collections.Counter[str] = collections.Counter()
     got = 0
     with open(text_path, encoding="utf-8") as f:
         for line in f:
@@ -160,7 +162,7 @@ def main(base_repo, arm, Ks, script, text_path, nbytes, outroot):
     pairs = [("".join(id2pua[i] for i in e.ids), counts[w]) for e, w in zip(enc, types)]
     del enc, types
 
-    def it():
+    def it() -> Iterator[str]:
         for s, c in pairs:
             while c > 0:
                 m = min(c, 512)
@@ -177,11 +179,13 @@ def main(base_repo, arm, Ks, script, text_path, nbytes, outroot):
     learned = [tuple(m.split(" ")) if isinstance(m, str) else tuple(m) for m in learned]
     del tk, pairs
 
-    def to_str(p):
+    def to_str(p: str) -> str:
         return "".join(inv[pua2id[ch]] for ch in p)
 
     alive, new_merges, new_tokens, n_frag = set(id2pua.values()), [], [], 0
-    seen_tok, n_dead, n_filt, filt_ex = set(), 0, 0, collections.Counter()
+    seen_tok: set[str] = set()
+    n_dead, n_filt = 0, 0
+    filt_ex: collections.Counter[str] = collections.Counter()
     for a, b in learned:
         if a not in alive or b not in alive:
             n_dead += 1
@@ -238,7 +242,7 @@ def main(base_repo, arm, Ks, script, text_path, nbytes, outroot):
 _BDEC = byte_decoder()
 
 
-def byte_decoded(tokstr):
+def byte_decoded(tokstr: str) -> str:
     return bytes(_BDEC[c] for c in tokstr).decode("utf-8", errors="replace")
 
 

@@ -28,6 +28,7 @@ usage: python released_extensions.py            -> results/released_extensions.j
 from __future__ import annotations
 import json, sys, time, unicodedata
 from pathlib import Path
+from typing import Any
 
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT / "box"))
@@ -76,7 +77,7 @@ REPOS = [
 ]
 
 
-def fetch(repo):
+def fetch(repo: str) -> Path:
     d = snapshot_download(repo, allow_patterns=TOK_FILES)
     p = Path(d) / "tokenizer.json"
     if not p.exists():
@@ -84,10 +85,10 @@ def fetch(repo):
     return p
 
 
-def split_regexes(cfg):
-    out = []
+def split_regexes(cfg: dict[str, Any]) -> list[str]:
+    out: list[str] = []
 
-    def walk(n):
+    def walk(n: Any) -> None:
         if isinstance(n, dict):
             if n.get("type") == "Split" and "Regex" in n.get("pattern", {}):
                 out.append(n["pattern"]["Regex"])
@@ -100,20 +101,20 @@ def split_regexes(cfg):
     return out
 
 
-def letters_only(pat):
+def letters_only(pat: str) -> bool:
     return r"\p{L}+" in pat and r"\p{M}" not in pat and r"\w" not in pat
 
 
-def lines(code):
+def lines(code: str) -> list[str]:
     p = FLORES / f"{code}.devtest"
     return [unicodedata.normalize("NFC", s) for s in p.read_text(encoding="utf-8").splitlines()]
 
 
-def n_tokens(tk, sents):
+def n_tokens(tk: Tokenizer, sents: list[str]) -> int:
     return sum(len(e.ids) for e in tk.encode_batch(sents, add_special_tokens=False))
 
 
-def n_pretokens(tk, sents):
+def n_pretokens(tk: Tokenizer, sents: list[str]) -> int:
     """Pre-tokens of the tokenizer's own pipeline: normalizer then pre_tokenizer.
     Added tokens are deliberately NOT extracted, so the count is the regex floor."""
     norm, pre = tk.normalizer, tk.pre_tokenizer
@@ -125,7 +126,7 @@ def n_pretokens(tk, sents):
     return n
 
 
-def describe(base_cfg, ext_cfg):
+def describe(base_cfg: dict[str, Any], ext_cfg: dict[str, Any]) -> dict[str, int]:
     bv, ev = base_cfg["model"]["vocab"], ext_cfg["model"]["vocab"]
     norm = lambda m: [" ".join(x) if isinstance(x, list) else x for x in m]  # noqa: E731
     bm, em = norm(base_cfg["model"]["merges"]), norm(ext_cfg["model"]["merges"])
@@ -144,12 +145,14 @@ def describe(base_cfg, ext_cfg):
     )
 
 
-def main():
+def main() -> None:
     t0 = time.time()
     eng = lines("eng_Latn")
-    cache, rows, inaccessible = {}, [], []
+    cache: dict[str, tuple[Tokenizer, dict[str, Any]]] = {}
+    rows: list[dict[str, Any]] = []
+    inaccessible: list[dict[str, Any]] = []
 
-    def get(repo):
+    def get(repo: str) -> tuple[Tokenizer, dict[str, Any]]:
         if repo not in cache:
             p = fetch(repo)
             cache[repo] = (Tokenizer.from_file(str(p)), json.loads(p.read_text(encoding="utf-8")))
