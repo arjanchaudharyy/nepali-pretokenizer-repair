@@ -1,0 +1,10 @@
+# Light CPU-only set for the tests and the type check (no torch, no transformers, no downloads).
+# Pins match requirements.txt.
+regex==2026.9.29
+tokenizers==0.23.2
+numpy==2.5.3
+huggingface_hub==1.33.0
+pyarrow==25.0.1
+pytest==9.2.0
+mypy==2.4.1
+types-regex==2026.11.30.20261201

@@ -20,6 +20,7 @@ AKSHARA INTEGRITY (Nepali-centric, but computed for every Indic/abugida set):
 from __future__ import annotations
 import json, sys, time, unicodedata
 from pathlib import Path
+from typing import Any
 import numpy as np
 import regex
 
@@ -52,13 +53,14 @@ def load_split(split: str, code: str) -> list[str]:
     return [unicodedata.normalize("NFC", s) for s in p.read_text(encoding="utf-8").splitlines()]
 
 
-def boundaries(tok, text: str, ids: list[int]):
+def boundaries(tok: dict[str, Any], text: str, ids: list[int]) -> tuple[list[int], int]:
     """Char offsets of token starts (excluding 0) + count of intra-codepoint cuts."""
     if tok.get("decode_bytes"):  # tiktoken: exact byte accounting
-        bpos, starts, intra = 0, [], 0
+        bpos, intra = 0, 0
+        starts: list[int] = []
         b = text.encode("utf-8")
         # char index for each byte offset that starts a code point
-        cstart = {}
+        cstart: dict[int, int] = {}
         ci = 0
         for bi in range(len(b)):
             if (b[bi] & 0xC0) != 0x80:
@@ -73,7 +75,8 @@ def boundaries(tok, text: str, ids: list[int]):
             bpos += len(tok["decode_bytes"](i))
         return starts, intra
     off = tok["_offsets"](text)
-    starts, intra, prev_s, prev_e = [], 0, None, None
+    starts = []
+    intra, prev_s, prev_e = 0, None, None
     for (s, e) in off:
         if prev_s is not None:
             if s < prev_e or s == prev_s:
@@ -84,7 +87,7 @@ def boundaries(tok, text: str, ids: list[int]):
     return starts, intra
 
 
-def integrity(tok, sents, ids_list):
+def integrity(tok: dict[str, Any], sents: list[str], ids_list: list[list[int]]) -> dict[str, float] | None:
     n_tok = n_bound = mark_init = brk = intra = 0
     for text, ids in zip(sents, ids_list):
         try:
@@ -108,7 +111,7 @@ def integrity(tok, sents, ids_list):
                 intra_cp=intra / max(n_bound, 1))
 
 
-def boot_ratio(a: np.ndarray, b: np.ndarray, B=2000, seed=0):
+def boot_ratio(a: np.ndarray, b: np.ndarray, B: int = 2000, seed: int = 0) -> tuple[float, float]:
     rng = np.random.default_rng(seed)
     n = len(a)
     idx = rng.integers(0, n, size=(B, n))
@@ -116,7 +119,8 @@ def boot_ratio(a: np.ndarray, b: np.ndarray, B=2000, seed=0):
     return float(np.percentile(r, 2.5)), float(np.percentile(r, 97.5))
 
 
-def run(toks, split="devtest", langs=LANGS, integrity_langs=None):
+def run(toks: list[dict[str, Any]], split: str = "devtest", langs: list[str] = LANGS,
+        integrity_langs: list[str] | None = None) -> list[dict[str, Any]]:
     data = {c: load_split(split, c) for c in langs}
     integrity_langs = integrity_langs or [c for c in langs if c.split("_")[1] in
                                           ("Deva", "Beng", "Gujr", "Guru", "Orya", "Taml", "Telu",
@@ -124,7 +128,9 @@ def run(toks, split="devtest", langs=LANGS, integrity_langs=None):
     rows = []
     for tok in toks:
         t0 = time.time()
-        counts, lossless, integ = {}, {}, {}
+        counts: dict[str, np.ndarray] = {}
+        lossless: dict[str, bool] = {}
+        integ: dict[str, Any] = {}
         for c in langs:
             ids_list = [tok["encode"](s) for s in data[c]]
             counts[c] = np.array([len(x) for x in ids_list], dtype=np.int64)
@@ -153,7 +159,7 @@ def run(toks, split="devtest", langs=LANGS, integrity_langs=None):
     return rows
 
 
-def attach_offsets(tok, repo=None):
+def attach_offsets(tok: dict[str, Any], repo: str | None = None) -> dict[str, Any]:
     if tok.get("decode_bytes"):
         return tok
     if repo:

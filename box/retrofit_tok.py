@@ -25,7 +25,9 @@ construction; `check_english` verifies it on real text anyway.
 
 usage: python retrofit_tok.py <base_repo> <arm R1|R2> <K> <nepali_text> <bytes> <outdir>
 """
+from __future__ import annotations
 import collections, json, sys, time, unicodedata
+from typing import Any, Iterator
 from pathlib import Path
 import regex
 from tokenizers import Tokenizer, Regex, pre_tokenizers, trainers, models
@@ -36,10 +38,10 @@ DEVA = regex.compile(r"[ऀ-ॿ]")
 PUA = [*range(0xE000, 0xF900), *range(0xF0000, 0xFFFFE), *range(0x100000, 0x10FFFE)]
 
 
-def base_regex(cfg):
-    pats = []
+def base_regex(cfg: dict[str, Any]) -> str:
+    pats: list[str] = []
 
-    def walk(n):
+    def walk(n: Any) -> None:
         if isinstance(n, dict):
             if n.get("type") == "Split" and "Regex" in n.get("pattern", {}):
                 pats.append(n["pattern"]["Regex"])
@@ -63,8 +65,8 @@ def repaired(pat_a: str) -> str:
     return b
 
 
-def set_regex(cfg, new):
-    def walk(n):
+def set_regex(cfg: dict[str, Any], new: str) -> None:
+    def walk(n: Any) -> None:
         if isinstance(n, dict):
             if n.get("type") == "Split" and "Regex" in n.get("pattern", {}):
                 n["pattern"]["Regex"] = new
@@ -76,7 +78,7 @@ def set_regex(cfg, new):
     walk(cfg["pre_tokenizer"])
 
 
-def main(base_repo, arm, K, text_path, nbytes, outdir):
+def main(base_repo: str, arm: str, K: Any, text_path: str, nbytes: Any, outdir: str) -> None:
     t0 = time.time()
     K, nbytes = int(K), int(float(nbytes))
     out = Path(outdir)
@@ -90,7 +92,7 @@ def main(base_repo, arm, K, text_path, nbytes, outdir):
     rx = regex.compile(pat)
 
     # 1. pre-token type counts on Nepali text
-    counts = collections.Counter()
+    counts: collections.Counter[str] = collections.Counter()
     got = 0
     with open(text_path, encoding="utf-8") as f:
         for line in f:
@@ -127,12 +129,12 @@ def main(base_repo, arm, K, text_path, nbytes, outdir):
             # word-type file with repetition is wasteful; write "s\tc" and expand in iterator
             f.write(f"{s}\t{c}\n")
 
-    def it():
+    def it() -> Iterator[str]:
         with open(wfile, encoding="utf-8") as f:
             for line in f:
-                s, c = line.rstrip("\n").split("\t")
+                s, c_str = line.rstrip("\n").split("\t")
                 # feed in chunks so the trainer's word counter sees the true frequency
-                c = int(c)
+                c = int(c_str)
                 while c > 0:
                     m = min(c, 512)
                     yield (" " + s) * m
@@ -147,12 +149,14 @@ def main(base_repo, arm, K, text_path, nbytes, outdir):
     learned = [tuple(m.split(" ")) if isinstance(m, str) else tuple(m) for m in learned]
 
     # map back to base-token strings; drop non-Devanagari outputs and dependents
-    def to_str(p):  # PUA string -> byte-level token string
+    def to_str(p: str) -> str:  # PUA string -> byte-level token string
         return "".join(inv[pua2id[ch]] for ch in p)
 
     from tokenizers.decoders import ByteLevel as BLD
     bld = BLD()
-    alive, new_merges, new_tokens = set(id2pua.values()), [], []
+    alive = set(id2pua.values())
+    new_merges: list[list[str]] = []
+    new_tokens: list[str] = []
     for a, b in learned:
         if a not in alive or b not in alive:
             continue

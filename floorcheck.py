@@ -22,7 +22,9 @@ Prints:
 
 Only tokenizer files are downloaded; no model weights, no remote code.
 """
+from __future__ import annotations
 import json, sys, unicodedata
+from typing import Any
 from pathlib import Path
 import regex
 from tokenizers import Tokenizer
@@ -30,17 +32,17 @@ from tokenizers import Tokenizer
 FL = Path(__file__).parent / "flores200_dataset" / "devtest"
 
 
-def load_tokenizer(arg):
+def load_tokenizer(arg: str) -> Tokenizer:
     if arg.endswith(".json"):
         return Tokenizer.from_file(arg)
     from huggingface_hub import hf_hub_download
     return Tokenizer.from_file(hf_hub_download(arg, "tokenizer.json"))
 
 
-def split_regexes(tk):
-    pats = []
+def split_regexes(tk: Tokenizer) -> list[str]:
+    pats: list[str] = []
 
-    def walk(n):
+    def walk(n: Any) -> None:
         if isinstance(n, dict):
             if n.get("type") == "Split" and "Regex" in n.get("pattern", {}):
                 pats.append(n["pattern"]["Regex"])
@@ -53,7 +55,7 @@ def split_regexes(tk):
     return pats
 
 
-def regex_class(pats):
+def regex_class(pats: list[str]) -> str:
     j = " ".join(pats)
     if not pats:
         return "none (no regex pre-tokenizer)"
@@ -64,14 +66,14 @@ def regex_class(pats):
     return "other"
 
 
-def repaired(p):
+def repaired(p: str) -> str:
     return (p.replace(r"[^\r\n\p{L}\p{N}]?\p{L}+", r"[^\r\n\p{L}\p{M}\p{N}]?[\p{L}\p{M}]+")
              .replace(r"[^\r\n\p{L}\p{N}]?+\p{L}++", r"[^\r\n\p{L}\p{M}\p{N}]?+[\p{L}\p{M}]++")
              .replace(r" ?\p{L}+", r" ?[\p{L}\p{M}]+")
              .replace(r" ?[^\s\p{L}\p{N}]+", r" ?[^\s\p{L}\p{M}\p{N}]+"))
 
 
-def main(tok_arg, text_arg):
+def main(tok_arg: str, text_arg: str) -> None:
     tk = load_tokenizer(tok_arg)
     if (FL / f"{text_arg}.devtest").exists():
         lines = (FL / f"{text_arg}.devtest").read_text(encoding="utf-8").splitlines()
@@ -88,7 +90,7 @@ def main(tok_arg, text_arg):
         # count pre-tokens with the LAST (word-level) regex repaired; earlier splits (digits etc.) unchanged
         rx = [regex.compile(p) for p in pats[:-1]] + [regex.compile(repaired(pats[-1]))]
 
-        def count(s):
+        def count(s: str) -> int:
             pieces = [s]
             for r in rx:
                 pieces = [m for pc in pieces for m in (r.findall(pc) or [pc]) if m]

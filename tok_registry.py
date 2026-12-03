@@ -11,6 +11,7 @@ The kind is DERIVED from the tokenizer's own config, never hand-labelled.
 from __future__ import annotations
 import json, os
 from pathlib import Path
+from typing import Any
 
 os.environ.setdefault("TOKENIZERS_PARALLELISM", "true")
 
@@ -71,14 +72,14 @@ def classify(regexes: list[str]) -> str:
     return "other-regex"
 
 
-def _hf_regexes(tk) -> list[str]:
+def _hf_regexes(tk: Any) -> list[str]:
     try:
         cfg = json.loads(tk.backend_tokenizer.to_str())
     except Exception:
         return []
-    out = []
+    out: list[str] = []
 
-    def walk(node):
+    def walk(node: Any) -> None:
         if isinstance(node, dict):
             if node.get("type") == "Split":
                 pat = node.get("pattern", {})
@@ -97,8 +98,9 @@ def _hf_regexes(tk) -> list[str]:
     return out
 
 
-def load(names=None):
-    out, skipped = [], []
+def load(names: list[str] | None = None) -> tuple[list[dict[str, Any]], list[tuple[str, str]]]:
+    out: list[dict[str, Any]] = []
+    skipped: list[tuple[str, str]] = []
     import tiktoken
     for label, fam, enc_name in TIKTOKEN:
         if names and label not in names:
@@ -126,13 +128,13 @@ def load(names=None):
     return out, skipped
 
 
-def load_file(path: str, name: str, family: str = "this work"):
+def load_file(path: str, name: str, family: str = "this work") -> dict[str, Any]:
     from tokenizers import Tokenizer
     tk = Tokenizer.from_file(str(path))
     cfg = json.loads(tk.to_str())
-    rx = []
+    rx: list[str] = []
 
-    def walk(node):
+    def walk(node: Any) -> None:
         if isinstance(node, dict):
             if node.get("type") == "Split" and "Regex" in node.get("pattern", {}):
                 rx.append(node["pattern"]["Regex"])

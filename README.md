@@ -64,6 +64,16 @@ pre-tokenizer from a hard-coded pattern when it loads, which silently undoes a r
 | `paper/` | LaTeX source (`make_arxiv.sh` builds the PDFs and the arXiv bundle) |
 | `arxiv_preview.pdf` | The paper |
 
+## Tests and type check
+
+CPU only. Nothing is downloaded: the tests build a tiny byte-level tokenizer in memory.
+```bash
+pip install -r requirements-dev.txt
+pytest -q   # repair regex, pre-token floors, premium and integrity metrics, script filter, decontamination
+mypy        # type check of the core modules (file list in pyproject.toml)
+```
+GitHub Actions runs both on every pull request.
+
 ## Reproduce
 
 From a fresh clone (CPU; only tokenizer files and public data are downloaded):
